@@ -64,15 +64,23 @@ cat server.key server.crt > server.pem     # single file is convenient for node
 // tls-proxy.js — terminate TLS, forward to loopback
 const tls = require('tls'), net = require('net'), fs = require('fs');
 const PEM = process.env.PEM || './server.pem';
-const LISTEN_HOST = process.env.LISTEN_HOST || '100.64.0.12'; // see First run: 0.0.0.0 is a deliberate choice, not a default
+const LISTEN_HOST = process.env.LISTEN_HOST;
+if (!LISTEN_HOST) throw new Error('set LISTEN_HOST to your mesh address (or 0.0.0.0 — see First run)');
 const LISTEN_PORT = 18790, TARGET_HOST = '127.0.0.1', TARGET_PORT = 18789;
 
-tls.createServer({ key: fs.readFileSync(PEM), cert: fs.readFileSync(PEM) }, (client) => {
+const server = tls.createServer({ key: fs.readFileSync(PEM), cert: fs.readFileSync(PEM) }, (client) => {
   const upstream = net.connect(TARGET_PORT, TARGET_HOST);
   upstream.on('connect', () => { client.pipe(upstream); upstream.pipe(client); });
   upstream.on('error', () => client.destroy());
   client.on('error', () => upstream.destroy());
-}).listen(LISTEN_PORT, LISTEN_HOST, () => {
+});
+
+// A handshake failure that prints nothing is indistinguishable from a client that never connected.
+server.on('tlsClientError', (e, s) => {
+  console.error(`[tls] handshake failed ${s?.remoteAddress}: ${e.code || e.message}`);
+});
+
+server.listen(LISTEN_PORT, LISTEN_HOST, () => {
   console.log(`listening https://${LISTEN_HOST}:${LISTEN_PORT} -> ${TARGET_HOST}:${TARGET_PORT}`);
 });
 ```
@@ -108,8 +116,11 @@ curl -sS --cacert ca.crt https://gateway.nord:18790/ -o /dev/null -w '%{http_cod
 openssl s_client -connect gateway.nord:18790 -servername gateway.nord -CAfile ca.crt </dev/null 2>/dev/null \
   | openssl x509 -noout -ext subjectAltName
 
-# 3. Negative control: an untrusted client must fail
-curl -sS https://gateway.nord:18790/ -o /dev/null -w '%{http_code}\n' || echo 'untrusted: refused (correct)'
+# 3. Negative control: a client with an EMPTY trust store must fail
+#    --cacert /dev/null forces that. Without it the curl uses the system store, which already
+#    trusts your CA if you followed the install step — so the check passes for exactly the
+#    reader who did the setup right, and its failure branch would prove nothing either.
+curl -sS --cacert /dev/null https://gateway.nord:18790/ -o /dev/null -w '%{http_code}\n' || echo 'untrusted: refused (correct)'
 ```
 
 A port check (`nc -z`) proves a socket exists, not that TLS works — a proxy with the wrong SAN or an expired cert still accepts TCP.
@@ -125,4 +136,4 @@ A port check (`nc -z`) proves a socket exists, not that TLS works — a proxy wi
 
 ## Done when
 
-`curl --cacert ca.crt https://<name>:<port>/` returns the service's real response from a second device on the mesh, the SAN list contains every name you used, the proxy binds the `100.x` address, and an untrusted client is refused.
+`curl --cacert ca.crt https://<name>:<port>/` returns the service's real response from a second device on the mesh, the SAN list contains every name you used, the proxy binds the `100.x` address, and a client with an empty trust store is refused.
