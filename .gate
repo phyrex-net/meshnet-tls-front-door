@@ -1,0 +1,6 @@
+reviewer: owl
+verdict: ship-with-edits (applied)
+date: 2026-12-04T23:15:58-05:00
+sha256: 8f83b6ace8290a06420d8c0c31efb7aa8fbe50a5099d03c00f2e01fb19189f41
+post_edit_readback: helix
+note: owl read 0.1.1 text; 0.1.2 adds the CERT_HOST guard, read back by Helix only

@@ -97,11 +97,17 @@ For phones, a one-file HTTP server on the mesh is easier than a cable:
 
 ```js
 // cert-server.js — serves the PUBLIC cert only
-require('http').createServer((req, res) => {
+const server = require('http').createServer((req, res) => {
   const p = require('path').join(__dirname, 'pub', req.url === '/' ? 'index.html' : req.url);
   if (!p.startsWith(require('path').join(__dirname, 'pub'))) { res.writeHead(404); return res.end(); }
   require('fs').createReadStream(p).on('error', () => { res.writeHead(404); res.end(); }).pipe(res);
-}).listen(18791, '100.64.0.12');
+});
+
+// Same rule as the proxy: a hardcoded placeholder fails with EADDRNOTAVAIL on every other host.
+const CERT_HOST = process.env.CERT_HOST;
+if (!CERT_HOST) throw new Error('set CERT_HOST to the mesh address this cert server should bind');
+
+server.listen(18791, CERT_HOST);
 ```
 
 **Never serve `ca.key`.** Only the public `.crt` belongs on that endpoint.
