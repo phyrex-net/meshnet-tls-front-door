@@ -11,6 +11,17 @@ It also opens with a **first-run decision** about the bind address — mesh-only
 boundary elsewhere — because on a private, non-shared subnet those are two defensible answers, not a
 right one and a wrong one.
 
+
+## Version note
+
+**Use 0.1.1 or later.** Version 0.1.0's verification section contained a negative control that could
+not fail: the skill tells you to install the local CA as a trusted root, and 0.1.0's `curl` test then
+used the system trust store — which trusts that CA. The check passed for exactly the reader who set it
+up correctly. 0.1.1 forces an empty trust store (`--cacert /dev/null`), so the control can fail the way
+it is supposed to.
+
+If you pin a version, pin `0.1.1` or `0.1.2`. `latest` has been correct since 0.1.1.
+
 ## Install
 
 ```bash
